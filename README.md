@@ -6,7 +6,7 @@
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/2018wzh/u-boot/releases) 下载同一版本的三个文件。
+从 [GitHub Releases](https://github.com/2018wzh/u-boot-visionfive2/releases) 下载同一版本的三个文件。
 
 - `u-boot-spl.bin.normal.out`
 - `visionfive2_fw_payload.img`
