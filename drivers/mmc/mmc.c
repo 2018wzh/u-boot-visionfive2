@@ -2819,8 +2819,11 @@ int mmc_get_op_cond(struct mmc *mmc, bool quiet)
 
 retry:
 	err = mmc_set_initial_state(mmc, init_clock);
-	if (err)
+	if (err) {
+		if (init_clock && !quiet)
+			printf("MMC: could not configure retry clock (%d)\n", err);
 		return err;
+	}
 
 	/* Reset the Card */
 	err = mmc_go_idle(mmc);

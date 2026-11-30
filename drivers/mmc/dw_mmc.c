@@ -419,6 +419,8 @@ static int dwmci_setup_bus(struct dwmci_host *host, u32 freq)
 	u32 div, status;
 	int timeout = 10000;
 	unsigned long sclk;
+	bool low_speed_retry = host->mmc &&
+		freq == host->mmc->cfg->f_init_retry;
 
 	if ((freq == host->clock) || (freq == 0))
 		return 0;
@@ -440,8 +442,12 @@ static int dwmci_setup_bus(struct dwmci_host *host, u32 freq)
 		div = 0;	/* bypass mode */
 	else
 		div = DIV_ROUND_UP(sclk, 2 * freq);
-	if (host->max_clk_div && div > host->max_clk_div)
-		return -ERANGE;
+	if (host->max_clk_div && div > host->max_clk_div) {
+		if (!low_speed_retry)
+			return -ERANGE;
+		/* The dedicated CIU divider may already be at its minimum rate. */
+		div = host->max_clk_div;
+	}
 
 	dwmci_writel(host, DWMCI_CLKENA, 0);
 	dwmci_writel(host, DWMCI_CLKSRC, 0);
@@ -474,7 +480,7 @@ static int dwmci_setup_bus(struct dwmci_host *host, u32 freq)
 	} while (status & DWMCI_CMD_START);
 
 	host->clock = freq;
-	if (host->mmc && freq == host->mmc->cfg->f_init_retry) {
+	if (low_speed_retry) {
 		/* Send the initialization clocks again before the retry's CMD0. */
 		host->flags |= BIT(DW_MMC_CARD_NEED_INIT);
 		printf("MMC: SDCLK %lu Hz (CIU %lu Hz, divider %u)\n",

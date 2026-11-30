@@ -47,9 +47,13 @@ static unsigned int snps_dwmmc_vf2_clock(struct dwmci_host *host, uint freq)
 		rate = clk_set_rate(&priv->ciu, slow ?
 				    2 * VF2_MAX_CLK_DIV * VF2_RETRY_CLOCK :
 				    host->bus_hz);
-		if (IS_ERR_VALUE(rate))
-			return 0;
-		priv->slow_clock = slow;
+		if (IS_ERR_VALUE(rate)) {
+			if (!slow)
+				return 0;
+			printf("MMC: could not lower CIU clock (%ld)\n", (long)rate);
+		} else {
+			priv->slow_clock = slow;
+		}
 	}
 	rate = clk_get_rate(&priv->ciu);
 	return IS_ERR_VALUE(rate) ? 0 : rate;

@@ -2,7 +2,7 @@
 
 这个 fork 基于 StarFive 的 `JH7110_VisionFive2_devel`。板载 U-Boot 仍先用 400 kHz 识别 TF 卡。若 SD operating condition 协商失败，SDIO1 会请求 32.768 kHz，关闭本轮 UHS 电压切换，重试 CMD0、CMD8、CMD55 和 ACMD41。进入正常传输时恢复控制器输入时钟。
 
-这个版本用于 **QSPI 拨码启动**。JH7110 在 SDIO 拨码下首先执行片内 BootROM，刷 QSPI 或重写 TF 卡上的 SPL 都无法改变该阶段的行为。本版本已通过交叉编译和镜像格式检查，尚无 VisionFive 2 实机验证。
+这个版本用于 **QSPI 拨码启动**。JH7110 在 SDIO 拨码下首先执行片内 BootROM，刷 QSPI 或重写 TF 卡上的 SPL 都无法改变该阶段的行为。实机已确认 v0.1.0 能进入低速重试分支，但未完成认卡。v0.1.1 在 32.768 kHz 不可达时尝试该时钟配置能达到的最低 SDCLK，仍待实机验证。
 
 ## 下载
 
