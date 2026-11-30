@@ -474,9 +474,12 @@ static int dwmci_setup_bus(struct dwmci_host *host, u32 freq)
 	} while (status & DWMCI_CMD_START);
 
 	host->clock = freq;
-	if (host->mmc && freq == host->mmc->cfg->f_init_retry)
+	if (host->mmc && freq == host->mmc->cfg->f_init_retry) {
+		/* Send the initialization clocks again before the retry's CMD0. */
+		host->flags |= BIT(DW_MMC_CARD_NEED_INIT);
 		printf("MMC: SDCLK %lu Hz (CIU %lu Hz, divider %u)\n",
 		       div ? sclk / (2 * div) : sclk, sclk, div);
+	}
 
 	return 0;
 }
