@@ -168,6 +168,7 @@ struct dwmci_host {
 	unsigned int version;
 	unsigned int clock;
 	unsigned int bus_hz;
+	unsigned int max_clk_div;
 	unsigned int div;
 	int dev_index;
 	int dev_id;

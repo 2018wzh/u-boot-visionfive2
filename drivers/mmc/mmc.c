@@ -1597,7 +1597,8 @@ int mmc_set_clock(struct mmc *mmc, uint clock, bool disable)
 		if (clock > mmc->cfg->f_max)
 			clock = mmc->cfg->f_max;
 
-		if (clock < mmc->cfg->f_min)
+		if (clock < mmc->cfg->f_min && (!clock ||
+		    clock != mmc->cfg->f_init_retry))
 			clock = mmc->cfg->f_min;
 	}
 
@@ -2701,7 +2702,7 @@ static int mmc_power_init(struct mmc *mmc)
  * - turn on Vdd (card power supply)
  * - configure the bus width and clock to minimal values
  */
-static void mmc_set_initial_state(struct mmc *mmc)
+static int mmc_set_initial_state(struct mmc *mmc, uint clock)
 {
 	int err;
 
@@ -2714,7 +2715,7 @@ static void mmc_set_initial_state(struct mmc *mmc)
 
 	mmc_select_mode(mmc, MMC_LEGACY);
 	mmc_set_bus_width(mmc, 1);
-	mmc_set_clock(mmc, 0, MMC_CLK_ENABLE);
+	return mmc_set_clock(mmc, clock, MMC_CLK_ENABLE);
 }
 
 static int mmc_power_on(struct mmc *mmc)
@@ -2771,6 +2772,7 @@ static int mmc_power_cycle(struct mmc *mmc)
 int mmc_get_op_cond(struct mmc *mmc, bool quiet)
 {
 	bool uhs_en = supports_uhs(mmc->cfg->host_caps);
+	uint init_clock = 0;
 	int err;
 
 	if (mmc->has_init)
@@ -2816,7 +2818,9 @@ int mmc_get_op_cond(struct mmc *mmc, bool quiet)
 	mmc->ddr_mode = 0;
 
 retry:
-	mmc_set_initial_state(mmc);
+	err = mmc_set_initial_state(mmc, init_clock);
+	if (err)
+		return err;
 
 	/* Reset the Card */
 	err = mmc_go_idle(mmc);
@@ -2835,6 +2839,19 @@ retry:
 	if (err && uhs_en) {
 		uhs_en = false;
 		mmc_power_cycle(mmc);
+		goto retry;
+	}
+
+	if (err && !init_clock && mmc->cfg->f_init_retry) {
+		init_clock = mmc->cfg->f_init_retry;
+		uhs_en = false;
+		if (!quiet)
+			printf("MMC: retrying SD identification at %u Hz\n", init_clock);
+		if (mmc_power_cycle(mmc)) {
+			err = mmc_power_on(mmc);
+			if (err)
+				return err;
+		}
 		goto retry;
 	}
 

@@ -95,3 +95,4 @@ GTAGS
 
 # Python cache
 __pycache__
+/vf2-build/

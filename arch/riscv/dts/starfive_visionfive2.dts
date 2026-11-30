@@ -293,6 +293,7 @@
 };
 
 &sdio1 {
+	starfive,low-speed-sd-retry;
 	assigned-clocks = <&clkgen JH7110_SDIO1_CLK_SDCARD>;
 	assigned-clock-rates = <50000000>;
 	fifo-depth = <32>;

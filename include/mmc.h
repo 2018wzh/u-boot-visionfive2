@@ -577,6 +577,7 @@ struct mmc_config {
 	uint host_caps;
 	uint voltages;
 	uint f_min;
+	uint f_init_retry;
 	uint f_max;
 	uint b_max;
 	unsigned char part_type;

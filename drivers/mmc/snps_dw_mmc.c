@@ -19,6 +19,8 @@
 #include <malloc.h>
 
 #define CLOCK_MIN		400000	/*  400 kHz */
+#define VF2_RETRY_CLOCK		32768
+#define VF2_MAX_CLK_DIV		255
 #define FIFO_MIN		8
 #define FIFO_MAX		4096
 
@@ -29,8 +31,29 @@ struct snps_dwmci_plat {
 
 struct snps_dwmci_priv_data {
 	struct dwmci_host	host;
+	struct clk		ciu;
 	u32			f_max;
+	bool			slow_clock;
 };
+
+static unsigned int snps_dwmmc_vf2_clock(struct dwmci_host *host, uint freq)
+{
+	struct snps_dwmci_priv_data *priv =
+		container_of(host, struct snps_dwmci_priv_data, host);
+	bool slow = freq == VF2_RETRY_CLOCK;
+	ulong rate;
+
+	if (slow != priv->slow_clock) {
+		rate = clk_set_rate(&priv->ciu, slow ?
+				    2 * VF2_MAX_CLK_DIV * VF2_RETRY_CLOCK :
+				    host->bus_hz);
+		if (IS_ERR_VALUE(rate))
+			return 0;
+		priv->slow_clock = slow;
+	}
+	rate = clk_get_rate(&priv->ciu);
+	return IS_ERR_VALUE(rate) ? 0 : rate;
+}
 
 static int snps_dwmmc_clk_setup(struct udevice *dev)
 {
@@ -62,6 +85,7 @@ static int snps_dwmmc_clk_setup(struct udevice *dev)
 	if (ret && ret != -ENOSYS && ret != -ENOTSUPP)
 		goto clk_err_biu;
 
+	priv->ciu = clk_ciu;
 	return 0;
 
 clk_err_biu:
@@ -156,6 +180,11 @@ static int snps_dwmmc_probe(struct udevice *dev)
 #ifdef CONFIG_BLK
 	dwmci_setup_cfg(&plat->cfg, host, clock_max, CLOCK_MIN);
 	host->mmc = &plat->mmc;
+	if (dev_read_bool(dev, "starfive,low-speed-sd-retry")) {
+		plat->cfg.f_init_retry = VF2_RETRY_CLOCK;
+		host->max_clk_div = VF2_MAX_CLK_DIV;
+		host->get_mmc_clk = snps_dwmmc_vf2_clock;
+	}
 #else
 	ret = add_dwmci(host, clock_max, CLOCK_MIN);
 	if (ret)

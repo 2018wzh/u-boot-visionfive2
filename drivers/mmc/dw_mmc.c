@@ -429,9 +429,9 @@ static int dwmci_setup_bus(struct dwmci_host *host, u32 freq)
 	 */
 	if (host->get_mmc_clk)
 		sclk = host->get_mmc_clk(host, freq);
-	else if (host->bus_hz)
+	else
 		sclk = host->bus_hz;
-	else {
+	if (!sclk) {
 		debug("%s: Didn't get source clock value.\n", __func__);
 		return -EINVAL;
 	}
@@ -440,6 +440,8 @@ static int dwmci_setup_bus(struct dwmci_host *host, u32 freq)
 		div = 0;	/* bypass mode */
 	else
 		div = DIV_ROUND_UP(sclk, 2 * freq);
+	if (host->max_clk_div && div > host->max_clk_div)
+		return -ERANGE;
 
 	dwmci_writel(host, DWMCI_CLKENA, 0);
 	dwmci_writel(host, DWMCI_CLKSRC, 0);
@@ -472,6 +474,9 @@ static int dwmci_setup_bus(struct dwmci_host *host, u32 freq)
 	} while (status & DWMCI_CMD_START);
 
 	host->clock = freq;
+	if (host->mmc && freq == host->mmc->cfg->f_init_retry)
+		printf("MMC: SDCLK %lu Hz (CIU %lu Hz, divider %u)\n",
+		       div ? sclk / (2 * div) : sclk, sclk, div);
 
 	return 0;
 }
@@ -486,10 +491,13 @@ static int dwmci_set_ios(struct mmc *mmc)
 #endif
 	struct dwmci_host *host = (struct dwmci_host *)mmc->priv;
 	u32 ctype, regs;
+	int ret;
 
 	debug("Buswidth = %d, clock: %d\n", mmc->bus_width, mmc->clock);
 
-	dwmci_setup_bus(host, mmc->clock);
+	ret = dwmci_setup_bus(host, mmc->clock);
+	if (ret)
+		return ret;
 	switch (mmc->bus_width) {
 	case 8:
 		ctype = DWMCI_CTYPE_8BIT;
