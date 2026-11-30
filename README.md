@@ -32,6 +32,31 @@ reset
 
 SPL 位于 `0x0`，OpenSBI/U-Boot 位于 `0x100000`。上面的命令不会擦除 `0xf0000` 处的 U-Boot 环境。刷写过程中保持供电。若板子无法进入原有 U-Boot，使用官方 UART 恢复流程。
 
+## 回滚到 StarFive 原厂固件
+
+优先使用升级前保存的原厂镜像。也可以从 [StarFive VisionFive2 Releases](https://github.com/starfive-tech/VisionFive2/releases) 下载适合自己板卡的版本。准备**同一个原厂版本**的 `u-boot-spl.bin.normal.out` 和 `visionfive2_fw_payload.img`。两个文件与本 fork 的固件同名，建议单独放在一个目录。
+
+### 还能进入 U-Boot
+
+1. 保持 QSPI 拨码（GPIO1/GPIO0 为 0/0），接好串口和网线。上电后中断自动启动。
+2. 把两个原厂文件放在 TFTP 服务器的 `stock/` 子目录。按上文配置 `ipaddr` 和 `serverip`。
+3. 逐条执行下面的命令。确认每次刷写成功后再执行下一条。
+
+```text
+sf probe
+tftpboot ${loadaddr} stock/visionfive2_fw_payload.img && sf update ${loadaddr} 0x100000 ${filesize}
+tftpboot ${loadaddr} stock/u-boot-spl.bin.normal.out && sf update ${loadaddr} 0x0 ${filesize}
+```
+
+两份镜像都写入成功后执行 `reset`，从串口确认 SPL 和 U-Boot 的版本已切回原厂。此流程保留 `0xf0000` 处的 U-Boot 环境。
+
+### 无法进入 U-Boot
+
+1. 关机，将启动拨码设为 UART（GPIO1/GPIO0 为 1/1）。串口设为 115200、8N1，关闭流控。
+2. 上电，看到串口连续输出 `C` 后，用 XMODEM 发送 [StarFive UART 恢复程序](https://github.com/starfive-tech/Tools/tree/master/recovery)中的 `jh7110-recovery-<版本>.bin`。
+3. 恢复菜单出现后，选 `0` 更新 QSPI 的 SPL，按提示用 XMODEM 发送原厂 `u-boot-spl.bin.normal.out`。完成后选 `2` 更新 QSPI 的 OpenSBI/U-Boot，按提示发送原厂 `visionfive2_fw_payload.img`。
+4. 两次写入都成功后关机，把拨码切回 QSPI（0/0），再上电确认原厂版本。 [StarFive UART 恢复步骤](https://doc-en.rvspace.org/VisionFive2/Quick_Start_Guide/VisionFive2_SDK_QSG/recovering_bootloader%20-%20vf2.html)
+
 ## 测试识别
 
 保持 QSPI 拨码，将待测 TF 卡插入后冷上电。进入 U-Boot 后运行 `mmc list`，确认 TF 为 `sdio1@16020000` 对应的设备，再执行：
