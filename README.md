@@ -30,7 +30,18 @@ tftpboot ${loadaddr} u-boot-spl.bin.normal.out && sf update ${loadaddr} 0x0 ${fi
 reset
 ```
 
-SPL 位于 `0x0`，OpenSBI/U-Boot 位于 `0x100000`。上面的命令不会擦除 `0xf0000` 处的 U-Boot 环境。刷写过程中保持供电。若板子无法进入原有 U-Boot，使用官方 UART 恢复流程。
+SPL 位于 `0x0`，OpenSBI/U-Boot 位于 `0x100000`。上面的命令不会擦除 `0xf0000` 处的 U-Boot 环境。刷写过程中保持供电。若板子无法进入原有 U-Boot，使用下方的 UART 更新流程。
+
+## 通过 UART 模式更新 QSPI
+
+此方法从片内 BootROM 启动，可在现有 U-Boot 无法运行、TF 卡无法识别或没有网络时使用。准备本项目同一 Release 的两份固件和 [StarFive UART 恢复程序](https://github.com/starfive-tech/Tools/tree/master/recovery)中的 `jh7110-recovery-<版本>.bin`。
+
+1. 断电，将启动拨码设为 **UART（GPIO1/GPIO0 为 1/1）**。按官方接线图连接 3.3 V USB 转 TTL 串口，终端设为 **115200、8N1、无流控**。开发板由 USB-C 供电，转接器 VCC 不接。
+2. 打开串口再上电。看到连续的 `C` 后，用终端的 **XMODEM（CRC）**发送恢复程序，等屏幕出现 JH7110 恢复菜单。若没有 `C`，先检查拨码、供电及串口接线。
+3. 在菜单输入 `0`，按提示用 XMODEM 发送本项目的 `u-boot-spl.bin.normal.out`。等 QSPI SPL 写入成功、菜单重新出现后，再输入 `2`，用 XMODEM 发送同一 Release 的 `visionfive2_fw_payload.img`。两次写入期间保持供电。
+4. 确认两份镜像均写入成功后关机，将拨码切回 **QSPI（0/0）**，再上电。从串口确认出现 `Trying to boot from SPI`，并用 `version` 查看 U-Boot 版本。
+
+[StarFive 接线和串口设置](https://doc-en.rvspace.org/VisionFive2/Quick_Start_Guide/VisionFive2_QSG/for_windows2%20-%20vf2.html) · [恢复菜单和传输示例](https://doc-en.rvspace.org/VisionFive2/Quick_Start_Guide/VisionFive2_SDK_QSG/recovering_bootloader%20-%20vf2.html)
 
 ## 回滚到 StarFive 原厂固件
 
